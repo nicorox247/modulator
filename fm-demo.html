@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FM Synthesizer</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:#dde0e8;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+}
+
+.synth{
+  background:#f0f0f3;
+  border-radius:12px;
+  box-shadow:0 4px 28px rgba(0,0,0,.18),0 1px 4px rgba(0,0,0,.10);
+  display:flex;
+  width:660px;
+  height:295px;
+  overflow:hidden;
+}
+
+/* ── LEFT PANEL ── */
+.panel-left{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  padding:20px 20px 0 20px;
+  min-width:0;
+}
+
+.controls{
+  display:flex;
+  align-items:flex-start;
+  margin-bottom:10px;
+}
+
+.format-block{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  margin-right:24px;
+  padding-top:2px;
+}
+
+.toggle{
+  display:inline-flex;
+  border:1.5px solid #c0c2cc;
+  border-radius:5px;
+  overflow:hidden;
+}
+
+.toggle button{
+  background:none;
+  border:none;
+  font:700 10px/1 -apple-system,BlinkMacSystemFont,sans-serif;
+  letter-spacing:.8px;
+  padding:5px 9px;
+  cursor:pointer;
+  color:#9099aa;
+  outline:none;
+  transition:color .12s;
+}
+.toggle button.on{color:#4a8fd4}
+
+.fmt-label{
+  font:700 8.5px/1 -apple-system,sans-serif;
+  letter-spacing:1.2px;
+  color:#b0b4c0;
+  text-transform:uppercase;
+  padding-left:1px;
+}
+
+.knobs{display:flex;gap:26px}
+
+.knob-group{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  cursor:ns-resize;
+  user-select:none;
+  -webkit-user-select:none;
+}
+
+.knob-name{
+  font:700 9px/1 -apple-system,sans-serif;
+  letter-spacing:1px;
+  color:#3a3f52;
+  margin-top:4px;
+}
+
+.knob-number{
+  font:600 16px/1 -apple-system,sans-serif;
+  color:#4a8fd4;
+  cursor:text;
+  min-width:2ch;
+  text-align:center;
+  border-radius:3px;
+  padding:1px 3px;
+  outline:none;
+  transition:background .1s;
+}
+.knob-number:focus{
+  background:rgba(74,143,212,0.12);
+  caret-color:#4a8fd4;
+}
+
+/* Piano */
+.piano-wrap{
+  flex:1;
+  position:relative;
+  min-height:0;
+  margin-top:auto;
+  height:145px;
+}
+
+/* ── RIGHT PANEL ── */
+.panel-right{
+  width:196px;
+  border-left:1.5px solid #e0e0e5;
+  display:flex;
+  flex-direction:column;
+  padding:14px 14px 10px;
+  gap:6px;
+  background:#f4f4f7;
+}
+
+.panel-right canvas{
+  display:block;
+  width:100%;
+  border-radius:3px;
+}
+
+#waveCanvas{flex:2;min-height:0}
+#specCanvas{flex:1;min-height:0}
+
+.hint{
+  font:400 7.5px/1.4 -apple-system,sans-serif;
+  color:#c0c4cc;
+  letter-spacing:.3px;
+  text-align:center;
+  margin-top:auto;
+  padding-bottom:2px;
+}
+
+/* Output device selector */
+.output-row{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin-bottom:8px;
+}
+.output-lbl{
+  font:700 8.5px/1 -apple-system,sans-serif;
+  letter-spacing:1.1px;
+  color:#b0b4c0;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.output-select{
+  flex:1;
+  min-width:0;
+  font:400 10px/1 -apple-system,sans-serif;
+  color:#3a3f52;
+  background:#e8e8ec;
+  border:1.5px solid #c8c8cc;
+  border-radius:4px;
+  padding:3px 5px;
+  outline:none;
+  cursor:pointer;
+  appearance:none;
+  -webkit-appearance:none;
+  /* chevron via inline SVG background */
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239099aa'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 5px center;
+  padding-right:18px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.output-select:focus{border-color:#4a8fd4}
+.output-select:disabled{opacity:.45;cursor:default}
+.output-unsupported{
+  font:400 8px/1.3 -apple-system,sans-serif;
+  color:#c0b090;
+  letter-spacing:.3px;
+  margin-bottom:4px;
+}
+.rec-btn{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  background:none;
+  border:1.5px solid #c8c8cc;
+  border-radius:5px;
+  font:700 9px/1 -apple-system,sans-serif;
+  letter-spacing:.9px;
+  color:#9099aa;
+  padding:5px 0;
+  cursor:pointer;
+  outline:none;
+  width:100%;
+  transition:border-color .15s, color .15s;
+}
+.rec-btn:hover{border-color:#e05555;color:#e05555}
+.rec-btn.recording{border-color:#e05555;color:#e05555}
+.rec-btn.recording .rec-dot{animation:blink .9s step-start infinite}
+.rec-dot{
+  width:6px;height:6px;
+  border-radius:50%;
+  background:currentColor;
+  flex-shrink:0;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.allow-btn{
+  flex-shrink:0;
+  background:none;
+  border:1.5px solid #c0c2cc;
+  border-radius:4px;
+  font:700 9px/1 -apple-system,sans-serif;
+  letter-spacing:.7px;
+  color:#9099aa;
+  padding:4px 7px;
+  cursor:pointer;
+  outline:none;
+  transition:border-color .12s, color .12s;
+}
+.allow-btn:hover{border-color:#4a8fd4;color:#4a8fd4}
+.allow-btn.granted{color:#4a8fd4;border-color:#4a8fd4;cursor:default}
+</style>
+</head>
+<body>
+
+<div class="synth">
+  <div class="panel-left">
+
+    <div class="controls">
+      <div class="format-block">
+        <div class="toggle">
+          <button id="btnHz">HZ</button>
+          <button id="btnRatio" class="on">RATIO</button>
+        </div>
+        <span class="fmt-label">FORMAT</span>
+      </div>
+
+      <div class="knobs">
+        <div class="knob-group" id="kgMod">
+          <canvas id="cvsMod" width="58" height="58"></canvas>
+          <span class="knob-name" id="modLabel">RATIO</span>
+          <span class="knob-number" id="modVal" contenteditable="true" spellcheck="false">3.27</span>
+        </div>
+        <div class="knob-group" id="kgDepth">
+          <canvas id="cvsDepth" width="58" height="58"></canvas>
+          <span class="knob-name">DEPTH</span>
+          <span class="knob-number" id="depthVal" contenteditable="true" spellcheck="false">1.9</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="output-row">
+      <span class="output-lbl">OUTPUT</span>
+      <select id="audioOutputSelect" class="output-select">
+        <option value="default">System Default</option>
+      </select>
+      <button id="btnAllowDevices" class="allow-btn" title="Grant permission to see device names">Allow</button>
+    </div>
+
+    <div class="piano-wrap" id="pianoWrap"></div>
+
+  </div>
+
+  <div class="panel-right">
+    <canvas id="waveCanvas"></canvas>
+    <canvas id="specCanvas"></canvas>
+    <button id="recBtn" class="rec-btn"><span class="rec-dot"></span><span id="recLabel">RECORD</span></button>
+    <div class="hint">Drag knobs vertically · ASDFGHJK / WETYU to play</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════════
+//  FM SYNTHESIS — Chowning FM
+//
+//  Formula:  output(t) = sin(2π·fc·t  +  I · sin(2π·fm·t))
+//
+//    fc  = carrier frequency (determined by piano key)
+//    fm  = modulator frequency (RATIO × fc  OR  fixed Hz)
+//    I   = modulation index (DEPTH knob) — higher → richer timbre
+//
+//  Web Audio node graph:
+//
+//    modOsc ──► modGain ──► carrierOsc.frequency
+//    carrierOsc ──► envGain ──► masterGain ──► analyser ──► output
+//
+//  Why modGain.gain = I × fc:
+//    carrierOsc.frequency expects deviation in Hz.
+//    A phase deviation of I means the instantaneous frequency swings
+//    by ±I·fm Hz.  For true modulation index I, amplitude = I × fc
+//    when using the ratio parameterisation (fm = ratio × fc).
+// ═══════════════════════════════════════════════════════════════════
+
+let audioCtx, analyser, masterGain;
+let recNode = null;        // ScriptProcessorNode used for WAV capture
+let recActive = false;
+let recBuffers = [];       // Float32Array chunks collected during recording
+const voices = new Map();  // midi → { carrierOsc, modOsc, modGain, envGain, fc }
+
+async function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0.6;
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.45;
+  masterGain.connect(analyser);
+  analyser.connect(audioCtx.destination);
+
+  // ScriptProcessorNode tapped off masterGain for lossless PCM capture.
+  // Its output is routed to a silent (gain=0) node so it stays active
+  // without adding a second copy of the audio to the output.
+  recNode = audioCtx.createScriptProcessor(4096, 1, 1);
+  recNode.onaudioprocess = e => {
+    if (!recActive) return;
+    recBuffers.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  };
+  const recSilence = audioCtx.createGain();
+  recSilence.gain.value = 0;
+  masterGain.connect(recNode);
+  recNode.connect(recSilence);
+  recSilence.connect(audioCtx.destination);
+
+  // Apply whichever output device is already selected in the dropdown
+  if (sel.value && sel.value !== 'default' && audioCtx.setSinkId) {
+    try { await audioCtx.setSinkId(sel.value); } catch (_) {}
+  }
+  // Now that a context exists, labels may have been unlocked — refresh the list
+  populateOutputs();
+}
+
+function midiToHz(midi) {
+  // Equal temperament: A4 = MIDI 69 = 440 Hz
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function calcFm(fc) {
+  // Modulator frequency depends on current mode
+  return modMode === 'ratio' ? fc * state.mod : state.mod;
+}
+
+function playNote(midi) {
+  if (voices.has(midi)) return;   // already sounding
+  initAudio();
+
+  const fc = midiToHz(midi);
+  const fm = calcFm(fc);
+  const I  = state.depth;
+
+  // Envelope gain — eliminates clicks on note start/stop
+  const envGain = audioCtx.createGain();
+  envGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  envGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.007);  // ~7ms attack
+
+  // Carrier oscillator — its frequency is modulated in real time
+  const carrierOsc = audioCtx.createOscillator();
+  carrierOsc.type = 'sine';
+  carrierOsc.frequency.value = fc;
+
+  // Modulator oscillator — outputs a sine at fm Hz
+  const modOsc = audioCtx.createOscillator();
+  modOsc.type = 'sine';
+  modOsc.frequency.value = fm;
+
+  // Modulator gain: amplitude = I × fc → phase deviation = I (true mod index)
+  const modGain = audioCtx.createGain();
+  modGain.gain.value = I * fc;
+
+  // Wire up: modulator drives carrier's frequency input
+  modOsc.connect(modGain);
+  modGain.connect(carrierOsc.frequency);
+
+  // Wire up: carrier → envelope → master
+  carrierOsc.connect(envGain);
+  envGain.connect(masterGain);
+
+  modOsc.start();
+  carrierOsc.start();
+
+  voices.set(midi, { carrierOsc, modOsc, modGain, envGain, fc });
+}
+
+function stopNote(midi) {
+  const v = voices.get(midi);
+  if (!v) return;
+  const { carrierOsc, modOsc, envGain } = v;
+  const t = audioCtx.currentTime;
+  envGain.gain.setValueAtTime(envGain.gain.value, t);
+  envGain.gain.linearRampToValueAtTime(0, t + 0.08);  // ~80ms release
+  carrierOsc.stop(t + 0.1);
+  modOsc.stop(t + 0.1);
+  voices.delete(midi);
+}
+
+function updateVoice() {
+  // Smoothly update all running voices when knobs change
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  for (const v of voices.values()) {
+    v.modOsc.frequency.setTargetAtTime(calcFm(v.fc), now, 0.015);
+    v.modGain.gain.setTargetAtTime(state.depth * v.fc, now, 0.015);
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════
+
+let modMode = 'ratio';          // 'ratio' | 'hz'
+const state = { mod: 3.27, depth: 1.9 };
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  KNOB DRAWING
+// ═══════════════════════════════════════════════════════════════════
+
+function drawKnob(canvas, norm) {
+  // norm: 0 = min, 1 = max
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const r  = Math.min(W, H) * 0.44;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Dark body with radial gradient for slight depth illusion
+  const g = ctx.createRadialGradient(cx - r*.28, cy - r*.28, r*.05, cx, cy, r);
+  g.addColorStop(0, '#44495e');
+  g.addColorStop(1, '#181b26');
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  // Subtle highlight arc along top-left rim
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - .75, Math.PI * 1.1, Math.PI * 1.7);
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Indicator dot
+  // Canvas angle system: 0=right, π/2=down, π=left, 3π/2=up
+  // We sweep 270° from 7:30 o'clock (canvas 135°) to 4:30 o'clock (canvas 45°) going clockwise
+  const MIN_ANGLE = 135 * Math.PI / 180;   // 7:30 position
+  const SWEEP     = 270 * Math.PI / 180;   // 270° total arc
+  const angle = MIN_ANGLE + norm * SWEEP;
+
+  const dotR = r * 0.70;
+  const dx = cx + dotR * Math.cos(angle);
+  const dy = cy + dotR * Math.sin(angle);
+
+  ctx.beginPath();
+  ctx.arc(dx, dy, r * 0.105, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  KNOB INTERACTION
+// ═══════════════════════════════════════════════════════════════════
+
+const knobDefs = {
+  mod: {
+    cvs:     null,
+    valEl:   null,
+    getMin:  () => 0.1,
+    getMax:  () => modMode === 'ratio' ? 20 : 2000,
+    isLog:   () => modMode === 'hz',
+    fmt:     v  => modMode === 'ratio'
+                   ? v.toFixed(2)
+                   : (v >= 100 ? Math.round(v).toString() : v.toFixed(1)),
+    onChange: v => { state.mod = v; updateVoice(); }
+  },
+  depth: {
+    cvs:     null,
+    valEl:   null,
+    getMin:  () => 0,
+    getMax:  () => 20,
+    isLog:   () => false,
+    fmt:     v  => v.toFixed(1),
+    onChange: v => { state.depth = v; updateVoice(); }
+  }
+};
+
+function normOf(key) {
+  const d = knobDefs[key];
+  const v = state[key], lo = d.getMin(), hi = d.getMax();
+  if (d.isLog()) return (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
+  return (v - lo) / (hi - lo);
+}
+
+function valueOf(key, norm) {
+  const d = knobDefs[key];
+  const n = Math.max(0, Math.min(1, norm));
+  const lo = d.getMin(), hi = d.getMax();
+  if (d.isLog()) return Math.exp(Math.log(lo) + n * (Math.log(hi) - Math.log(lo)));
+  return lo + n * (hi - lo);
+}
+
+function renderKnob(key) {
+  const d = knobDefs[key];
+  drawKnob(d.cvs, normOf(key));
+  d.valEl.textContent = d.fmt(state[key]);
+}
+
+function initKnobs() {
+  knobDefs.mod.cvs   = document.getElementById('cvsMod');
+  knobDefs.mod.valEl = document.getElementById('modVal');
+  knobDefs.depth.cvs   = document.getElementById('cvsDepth');
+  knobDefs.depth.valEl = document.getElementById('depthVal');
+
+  for (const key of ['mod', 'depth']) {
+    renderKnob(key);
+
+    const wrap = knobDefs[key].cvs.closest('.knob-group');
+    let startY, startNorm;
+
+    wrap.addEventListener('mousedown', e => {
+      // Don't start a drag when the user clicked the editable value label
+      if (e.target === knobDefs[key].valEl) return;
+      e.preventDefault();
+      startY    = e.clientY;
+      startNorm = normOf(key);
+
+      const onMove = e => {
+        const dy   = startY - e.clientY;  // drag up = increase
+        const norm = startNorm + dy / 180; // 180px = full range
+        const lo = knobDefs[key].getMin(), hi = knobDefs[key].getMax();
+        state[key] = Math.max(lo, Math.min(hi, valueOf(key, norm)));
+        knobDefs[key].onChange(state[key]);
+        renderKnob(key);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+
+    // ── Typed value input ──
+    const valEl = knobDefs[key].valEl;
+
+    valEl.addEventListener('focus', () => {
+      // Select all text so the user can just start typing
+      const range = document.createRange();
+      range.selectNodeContents(valEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+
+    valEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        valEl.blur();
+      } else if (e.key === 'Escape') {
+        // Revert to current state value without committing
+        valEl.textContent = knobDefs[key].fmt(state[key]);
+        valEl.blur();
+      }
+      // Block piano shortcut keys from firing while editing
+      e.stopPropagation();
+    });
+
+    valEl.addEventListener('blur', () => {
+      const raw = parseFloat(valEl.textContent.trim());
+      if (!isNaN(raw)) {
+        const lo = knobDefs[key].getMin(), hi = knobDefs[key].getMax();
+        state[key] = Math.max(lo, Math.min(hi, raw));
+        knobDefs[key].onChange(state[key]);
+      }
+      // Always re-render so the display is clean (e.g. correct decimal places)
+      renderKnob(key);
+    });
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  HZ / RATIO TOGGLE
+// ═══════════════════════════════════════════════════════════════════
+
+document.getElementById('btnHz').addEventListener('click', () => {
+  if (modMode === 'hz') return;
+  modMode = 'hz';
+  // Preserve perceived modulator frequency on switch
+  const anyVoice = voices.size > 0 ? voices.values().next().value : null;
+  state.mod = anyVoice ? calcFm(anyVoice.fc) : 200;
+  document.getElementById('btnHz').classList.add('on');
+  document.getElementById('btnRatio').classList.remove('on');
+  document.getElementById('modLabel').textContent = 'HZ';
+  renderKnob('mod');
+  updateVoice();
+});
+
+document.getElementById('btnRatio').addEventListener('click', () => {
+  if (modMode === 'ratio') return;
+  modMode = 'ratio';
+  // Convert current Hz value back to ratio
+  const anyVoice2 = voices.size > 0 ? voices.values().next().value : null;
+  state.mod = anyVoice2 ? (state.mod / anyVoice2.fc) : 3.27;
+  state.mod = Math.max(0.1, Math.min(20, state.mod));
+  document.getElementById('btnRatio').classList.add('on');
+  document.getElementById('btnHz').classList.remove('on');
+  document.getElementById('modLabel').textContent = 'RATIO';
+  renderKnob('mod');
+  updateVoice();
+});
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  PIANO KEYBOARD
+// ═══════════════════════════════════════════════════════════════════
+
+// Range: C3 (MIDI 48) → C5 (MIDI 72)  =  2 octaves + 1 = 15 white keys, 10 black keys
+
+const C3 = 48;
+const WHITE_SEMI = [0, 2, 4, 5, 7, 9, 11];  // semitone offsets for C D E F G A B
+
+// Black keys: semitone offset + index of the white key to their left (within octave)
+const BLACK_DEFS = [
+  { semi: 1,  leftWhite: 0 },  // C#
+  { semi: 3,  leftWhite: 1 },  // D#
+  { semi: 6,  leftWhite: 3 },  // F#
+  { semi: 8,  leftWhite: 4 },  // G#
+  { semi: 10, leftWhite: 5 },  // A#
+];
+
+let mouseKey = null;   // midi currently held by the mouse (at most one)
+
+function buildPiano() {
+  const wrap = document.getElementById('pianoWrap');
+
+  const container = document.createElement('div');
+  container.style.cssText = 'position:relative;width:100%;height:100%;display:flex;';
+
+  // ── White keys ──
+  for (let i = 0; i < 15; i++) {
+    const octave = Math.floor(i / 7);
+    const step   = i % 7;
+    const midi   = i === 14 ? C3 + 24 : C3 + octave * 12 + WHITE_SEMI[step];
+
+    const el = document.createElement('div');
+    el.dataset.midi = midi;
+    el.dataset.kt   = 'w';
+    el.style.cssText = `
+      flex:1;background:#f8f8fa;
+      border:1px solid #cccdd4;border-top:none;
+      border-radius:0 0 5px 5px;
+      cursor:pointer;position:relative;
+    `;
+    container.appendChild(el);
+  }
+
+  // ── Black keys (absolutely positioned) ──
+  // Each white key occupies W = 100/15 % of the container width.
+  // A black key sits centered on the boundary between white key `leftWhite` and `leftWhite+1`.
+  const W = 100 / 15;
+  const BW = W * 0.58;  // black key width as % of container
+
+  for (let oct = 0; oct < 2; oct++) {
+    const octOffset = oct * 7;
+
+    for (const bk of BLACK_DEFS) {
+      const midi     = C3 + oct * 12 + bk.semi;
+      const boundary = octOffset + bk.leftWhite + 1;
+      const left     = boundary * W - BW / 2;
+
+      const el = document.createElement('div');
+      el.dataset.midi = midi;
+      el.dataset.kt   = 'b';
+      el.style.cssText = `
+        position:absolute;
+        left:${left.toFixed(3)}%;width:${BW.toFixed(3)}%;
+        top:0;height:61%;
+        background:#1d2133;
+        border-radius:0 0 4px 4px;
+        cursor:pointer;z-index:2;
+      `;
+      container.appendChild(el);
+    }
+  }
+
+  wrap.appendChild(container);
+
+  // ── Helpers ──
+
+  function topKey(e) {
+    return document.elementsFromPoint(e.clientX, e.clientY)
+                   .find(el => el.dataset && el.dataset.midi);
+  }
+
+  function paint(midi, active) {
+    const el = container.querySelector(`[data-midi="${midi}"]`);
+    if (!el) return;
+    if (el.dataset.kt === 'w') {
+      el.style.background = active ? '#a8d4f0' : '#f8f8fa';
+    } else {
+      el.style.background = active ? '#4a8fd4' : '#1d2133';
+    }
+  }
+
+  // ── Mouse events (monophonic — one finger, one note) ──
+
+  container.addEventListener('mousedown', e => {
+    e.preventDefault();
+    const k = topKey(e);
+    if (!k) return;
+    const midi = parseInt(k.dataset.midi);
+    if (mouseKey !== null && mouseKey !== midi) {
+      stopNote(mouseKey);
+      paint(mouseKey, false);
+    }
+    mouseKey = midi;
+    paint(midi, true);
+    playNote(midi);
+  });
+
+  container.addEventListener('mousemove', e => {
+    if (e.buttons !== 1) return;
+    const k = topKey(e);
+    if (!k) return;
+    const midi = parseInt(k.dataset.midi);
+    if (midi === mouseKey) return;
+    if (mouseKey !== null) { stopNote(mouseKey); paint(mouseKey, false); }
+    mouseKey = midi;
+    paint(midi, true);
+    playNote(midi);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (mouseKey === null) return;
+    stopNote(mouseKey);
+    paint(mouseKey, false);
+    mouseKey = null;
+  });
+
+  // ── Keyboard input (polyphonic) ──
+  // ASDFGHJK = C D E F G A B C  (starting C4)
+  // W E T Y U = C# D# F# G# A#
+  const KB = {
+    a:60, w:61, s:62, e:63, d:64,
+    f:65, t:66, g:67, y:68, h:69, u:70, j:71, k:72
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const midi = KB[e.key.toLowerCase()];
+    if (midi == null) return;
+    paint(midi, true);
+    playNote(midi);   // no-op if already sounding
+  });
+
+  document.addEventListener('keyup', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const midi = KB[e.key.toLowerCase()];
+    if (midi == null) return;
+    stopNote(midi);
+    paint(midi, false);
+  });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  WAVEFORM + SPECTRUM DISPLAY
+// ═══════════════════════════════════════════════════════════════════
+
+function setupDisplays() {
+  const wCvs = document.getElementById('waveCanvas');
+  const sCvs = document.getElementById('specCanvas');
+  const wCtx = wCvs.getContext('2d');
+  const sCtx = sCvs.getContext('2d');
+
+  function syncSize(cvs) {
+    const r = cvs.getBoundingClientRect();
+    const w = Math.round(r.width), h = Math.round(r.height);
+    if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
+  }
+
+  const timeBuf = new Float32Array(2048);
+  const freqBuf = new Uint8Array(1024);
+
+  function drawWave() {
+    syncSize(wCvs);
+    const W = wCvs.width, H = wCvs.height;
+    wCtx.fillStyle = '#ebebee';
+    wCtx.fillRect(0, 0, W, H);
+
+    if (analyser) analyser.getFloatTimeDomainData(timeBuf);
+
+    // Show ~2.5 cycles of the lowest sounding note so the wave shape is legible.
+    // Without zoom we'd see 20+ cycles crammed into the canvas.
+    let samplesToShow = 600;  // ~14ms default (no note playing)
+    if (audioCtx && voices.size > 0) {
+      const lowestFc = Math.min(...[...voices.values()].map(v => v.fc));
+      samplesToShow = Math.min(timeBuf.length, Math.round(2.5 * audioCtx.sampleRate / lowestFc));
+    }
+
+    wCtx.beginPath();
+    wCtx.strokeStyle = '#1d2133';
+    wCtx.lineWidth = 1.5;
+    wCtx.lineJoin = 'round';
+
+    for (let x = 0; x < W; x++) {
+      const sampleIdx = Math.floor(x / W * samplesToShow);
+      const v = analyser ? timeBuf[sampleIdx] : 0;
+      const y = H / 2 - v * H * 0.42;
+      x === 0 ? wCtx.moveTo(x, y) : wCtx.lineTo(x, y);
+    }
+    wCtx.stroke();
+  }
+
+  function drawSpec() {
+    syncSize(sCvs);
+    const W = sCvs.width, H = sCvs.height;
+    sCtx.fillStyle = '#ebebee';
+    sCtx.fillRect(0, 0, W, H);
+    if (!analyser) return;
+
+    analyser.getByteFrequencyData(freqBuf);
+
+    // Show first 80 bins (~0–3.4 kHz at 44.1 kHz sample rate)
+    // This range captures the fundamental + first several FM sidebands
+    const BINS = 80;
+    const bw = W / BINS;
+
+    for (let i = 0; i < BINS; i++) {
+      const v = freqBuf[i] / 255;
+      const h = v * H;
+      const alpha = 0.45 + v * 0.55;
+      sCtx.fillStyle = `rgba(74,143,212,${alpha.toFixed(2)})`;
+      sCtx.fillRect(i * bw, H - h, Math.max(1, bw - 1), h);
+    }
+  }
+
+  function frame() {
+    drawWave();
+    drawSpec();
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  AUDIO OUTPUT DEVICE SELECTOR
+//
+//  Browser requirement: Chrome/Edge need getUserMedia({audio:true}) to
+//  (a) reveal real device labels in enumerateDevices(), and
+//  (b) allow setSinkId() with a non-default device ID.
+//  We request mic access, stop the stream immediately (no recording),
+//  then repopulate the dropdown with named devices.
+// ═══════════════════════════════════════════════════════════════════
+
+const sel     = document.getElementById('audioOutputSelect');
+const allowBtn = document.getElementById('btnAllowDevices');
+
+// Check whether setSinkId is available at all (Chrome 110+ / Edge)
+const SINK_SUPPORTED = !!(window.AudioContext && AudioContext.prototype.setSinkId);
+
+if (!SINK_SUPPORTED) {
+  sel.disabled = true;
+  allowBtn.disabled = true;
+  sel.insertAdjacentHTML('beforebegin',
+    '<div class="output-unsupported">Output routing requires Chrome or Edge 110+.</div>');
+}
+
+async function populateOutputs() {
+  if (!navigator.mediaDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const outputs  = devices.filter(d => d.kind === 'audiooutput');
+    const current  = sel.value;
+
+    sel.innerHTML = '';
+    const def = document.createElement('option');
+    def.value = 'default';
+    def.textContent = 'System Default';
+    sel.appendChild(def);
+
+    outputs.forEach(d => {
+      if (d.deviceId === 'default') return;
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `Output (${d.deviceId.slice(0, 8)}…)`;
+      sel.appendChild(opt);
+    });
+
+    // Restore previous selection if still present
+    if ([...sel.options].some(o => o.value === current)) sel.value = current;
+
+    // If labels are populated, mark permission as granted
+    const hasLabels = outputs.some(d => d.label);
+    if (hasLabels) {
+      allowBtn.textContent = '✓';
+      allowBtn.classList.add('granted');
+      allowBtn.disabled = true;
+    }
+  } catch (err) {
+    console.warn('enumerateDevices failed:', err);
+  }
+}
+
+// "Allow" button: request mic permission (immediately release stream),
+// which unlocks real device labels and makes setSinkId() work.
+allowBtn.addEventListener('click', async () => {
+  if (!SINK_SUPPORTED) return;
+  allowBtn.textContent = '…';
+  allowBtn.disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop());   // release mic — we only needed permission
+    await populateOutputs();
+  } catch (err) {
+    allowBtn.textContent = 'Allow';
+    allowBtn.disabled = false;
+    if (err.name === 'NotAllowedError') {
+      alert('Microphone permission was denied.\n\nChrome needs this to unlock audio device names. No mic audio is recorded.');
+    }
+  }
+});
+
+sel.addEventListener('change', async () => {
+  const sinkId = sel.value;   // 'default' or a real deviceId
+  if (!audioCtx) return;      // not started yet — initAudio() applies it on first note
+  try {
+    await audioCtx.setSinkId(sinkId);
+  } catch (err) {
+    alert(`Could not route to that device:\n${err.message}\n\nTry clicking Allow first.`);
+    sel.value = 'default';
+  }
+});
+
+// Auto-refresh list when a device is plugged/unplugged
+if (navigator.mediaDevices)
+  navigator.mediaDevices.addEventListener('devicechange', populateOutputs);
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════════
+//  BUILT-IN RECORDER  —  lossless 16-bit PCM WAV
+//
+//  MediaRecorder only produces lossy WebM/Opus. Instead we tap the
+//  graph with a ScriptProcessorNode, collect raw Float32 samples,
+//  then hand-encode a standard RIFF WAV file on stop.
+//
+//  WAV layout:
+//    [RIFF header 12 B] [fmt  chunk 24 B] [data chunk header 8 B] [PCM samples]
+//  Audio format 1 = uncompressed 16-bit integer PCM (universally readable).
+// ═══════════════════════════════════════════════════════════════════
+
+function encodeWAV(buffers, sampleRate) {
+  // Flatten all captured Float32 chunks into a single array
+  const totalSamples = buffers.reduce((n, b) => n + b.length, 0);
+  const samples = new Float32Array(totalSamples);
+  let offset = 0;
+  for (const b of buffers) { samples.set(b, offset); offset += b.length; }
+
+  // Convert float32 → int16  (clips values outside [-1, 1])
+  const pcm = new Int16Array(totalSamples);
+  for (let i = 0; i < totalSamples; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+
+  const numChannels  = 1;
+  const bitsPerSample = 16;
+  const blockAlign   = numChannels * bitsPerSample / 8;    // 2
+  const byteRate     = sampleRate * blockAlign;
+  const dataSize     = pcm.byteLength;
+
+  const wav  = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(wav);
+
+  const str = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+  str(0,  'RIFF');  view.setUint32( 4, 36 + dataSize, true);  str(8, 'WAVE');
+  str(12, 'fmt ');  view.setUint32(16, 16, true);
+  view.setUint16(20, 1,            true);   // PCM
+  view.setUint16(22, numChannels,  true);
+  view.setUint32(24, sampleRate,   true);
+  view.setUint32(28, byteRate,     true);
+  view.setUint16(32, blockAlign,   true);
+  view.setUint16(34, bitsPerSample,true);
+  str(36, 'data');  view.setUint32(40, dataSize, true);
+
+  new Uint8Array(wav, 44).set(new Uint8Array(pcm.buffer));
+  return wav;
+}
+
+function downloadWAV(wavBuffer) {
+  const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `fm-synth-${Date.now()}.wav`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+document.getElementById('recBtn').addEventListener('click', async () => {
+  const btn   = document.getElementById('recBtn');
+  const label = document.getElementById('recLabel');
+
+  if (recActive) {
+    // ── Stop ──
+    recActive = false;
+    btn.classList.remove('recording');
+    label.textContent = 'RECORD';
+    if (recBuffers.length > 0) downloadWAV(encodeWAV(recBuffers, audioCtx.sampleRate));
+    recBuffers = [];
+    return;
+  }
+
+  // ── Start ──
+  await initAudio();   // no-op if already running; also creates recNode
+  recBuffers = [];
+  recActive  = true;
+  btn.classList.add('recording');
+  label.textContent = 'STOP';
+});
+
+initKnobs();
+buildPiano();
+setupDisplays();
+populateOutputs();
+</script>
+</body>
+</html>
